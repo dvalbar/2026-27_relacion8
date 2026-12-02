@@ -35,7 +35,10 @@ class ACLArray extends ACLBase
     {
         // Añade los roles
         $this->anadirRole("normales", []);
-        $this->anadirRole("administradores", [1 => true]);
+        $this->anadirRole("profesores", [1 => true, 2 => true]);
+        $this->anadirRole("administradores", [1 => true, 2 => true, 3 => true]);
+
+        // He cambiado permisos para poder hacer las pruebas de la Relación 9
 
         // Añade los usuario (Usuarios y contraseñas cambiados)
         $this->anadirUsuario(
@@ -48,7 +51,7 @@ class ACLArray extends ACLBase
             "Profesor",
             "profesor",
             "profesor",
-            $this->getCodRole("administradores")
+            $this->getCodRole("profesores")
         );
         $this->anadirUsuario(
             "David Valverde",
@@ -60,7 +63,7 @@ class ACLArray extends ACLBase
             "Vicente Tejero",
             "vicente",
             "vicente",
-            $this->getCodRole("normales")
+            $this->getCodRole("profesores")
         );
     }
 
