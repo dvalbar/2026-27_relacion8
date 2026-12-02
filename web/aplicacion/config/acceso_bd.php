@@ -9,22 +9,24 @@ mysqli_report(MYSQLI_REPORT_OFF);
 // Guardar credenciales
 $user = getenv("MYSQL_USER"); // Usuario de la BD
 $password = getenv("MYSQL_PASSWORD"); // Contraseña del usuario en la BD
-$server = "localhost:3707"; // Servidor de la BD
+$server = getenv("MYSQL_SERVIDOR"); // Servidor de la BD
 $baseDatos = getenv("MYSQL_DATABASE"); // Nombre de la BD
 
 // Establece una conexión a un servidor MySQL
 $bd = mysqli_connect($server, $user, $password, $baseDatos);
 
 // Compruebo si se ha establecido o no la conexión.
-if (!$bd->connect_errno) {
+if (!$bd || $bd->connect_errno) {
     paginaError("No se ha podido conectar a la base de datos", []);
     exit;
 }
 
 $bd->set_charset("utf8"); // Poner UTF-8
 
+// mysqli_query es para ejecutar las consultas
 $consulta = mysqli_query($bd, "SELECT * from personas");
-$fila = mysqli_fetch_assoc($consulta);
+
+$filas = [];
 
 $barraUbi =
     [
