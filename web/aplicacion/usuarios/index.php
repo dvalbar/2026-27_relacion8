@@ -15,6 +15,16 @@ if (!$acceso->puedePermiso(2)) {
     exit;
 }
 
+// Array con errores del formulario
+$arrayErrores = [];
+
+// Array con datos para mantener lo escrito en el formulario // TO-DO
+$arrayDatosForm = [
+    "nick" => "",
+    "provincia" => "",
+    "borrado" => "",
+];
+
 //                                 === BASE DE DATOS ===
 // =======================================================================================
 
@@ -41,12 +51,33 @@ $sentFrom = " usuarios";
 $sentWhere = "";
 $sentOrder = "";
 
+$columnasOrden = [
+    "nick" => "Nick",
+    "nombre" => "Nombre",
+    "nif" => "Nif",
+    "direccion" => "Dirección",
+    "poblacion" => "Población",
+    "provincia" => "Provincia",
+    "cp" => "CP",
+    "fecha_nacimiento" => "Fecha nacimiento",
+    "borrado" => "Borrado",
+    "foto" => "Foto",
+];
+
+$ordenar = "";
+
 // Miro si hay filtrado
 if (isset($_POST["filtrado"])) {
 
     $nick = trim($_POST["nick"] ?? "");
     $provincia = trim($_POST["provincia"] ?? "");
     $borrado = $_POST["borrado"] ?? "";
+
+    $arrayDatosForm = [
+        "nick" => $nick,
+        "provincia" => $provincia,
+        "borrado" => $borrado,
+    ];
 
     $condiciones = [];
 
@@ -65,6 +96,12 @@ if (isset($_POST["filtrado"])) {
     if ($condiciones) {
         $sentWhere = implode(" and ", $condiciones);
     }
+
+    $ordenar = $_POST["ordenar"] ?? "";
+
+    if (is_string($ordenar) && isset($columnasOrden[$ordenar])) {
+        $sentOrder = $ordenar;
+    }
 }
 
 // Construir sentencia SQL
@@ -76,7 +113,7 @@ if ($sentWhere) {
     $sentencia .= " where $sentWhere ";
 }
 
-// ORDER BY // TO-DO
+// ORDER BY
 if ($sentOrder) {
     $sentencia .= " order by $sentOrder ";
 }
@@ -117,16 +154,6 @@ while ($fila = mysqli_fetch_assoc($consulta)) {
 
 // =======================================================================================
 
-// Array con errores del formulario
-$arrayErrores = [];
-
-// Array con datos para mantener lo escrito en el formulario // TO-DO
-$arrayDatosForm = [
-    "nick" => "",
-    "provincia" => "",
-    "borrado" => "",
-];
-
 // Controlador
 $barraUbi =
     [
@@ -144,7 +171,7 @@ inicioCabecera("TABLA USUARIOS");
 cabecera();
 finCabecera();
 inicioCuerpo("TABLA USUARIOS", $barraUbi);
-cuerpo($filas, $acceso);  // Llamo a la vista
+cuerpo($filas, $acceso, $columnasOrden, $sentOrder, $arrayDatosForm); // Llamo a la vista
 finCuerpo();
 // **********************************************************
 
@@ -153,24 +180,36 @@ finCuerpo();
 function cabecera() {}
 
 // Vista
-function cuerpo(array $filas, Acceso $acceso) // Añadir aqui las variables
+function cuerpo(array $filas, Acceso $acceso, array $columnasOrden, string $ordenActual, array $datos) // Añadir aqui las variables
 {
 ?>
     <br>
     <h3>Tabla Usuarios.</h3>
     <form action="" method="POST">
         <label for="nick">Nick:</label>
-        <input type="text" id="nick" name="nick">
-
+        <input type="text" id="nick" name="nick" value="<?php echo htmlspecialchars($datos["nick"]); ?>">
+        &emsp;
         <label for="provincia">Provincia:</label>
-        <input type="text" id="provincia" name="provincia">
-
+        <input type="text" id="provincia" name="provincia" value="<?php echo htmlspecialchars($datos["provincia"]); ?>">
+        &emsp;
         <label for="borrado">Borrado:</label>
         <select id="borrado" name="borrado">
             <option value="">Todos</option>
-            <option value="1">Sí</option>
-            <option value="0">No</option>
+            <option value="1" <?php if ($datos["borrado"] === "1") echo "selected"; ?>>Sí</option>
+            <option value="0" <?php if ($datos["borrado"] === "0") echo "selected"; ?>>No</option>
         </select>
+        &emsp;&emsp;
+        <label for="ordenar">Ordenar:</label>
+        <select name="ordenar" id="ordenar">
+            <option value="">Sin ordenar</option>
+            <?php
+            foreach ($columnasOrden as $columna => $texto) {
+                $marcado = ($columna === $ordenActual) ? " selected" : "";
+                echo "<option value=\"$columna\"$marcado>$texto</option>" . PHP_EOL;
+            }
+            ?>
+        </select>
+        &emsp;
         <input type="submit" value="Filtrar" name="filtrado">
     </form>
     <br>
