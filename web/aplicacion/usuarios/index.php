@@ -18,7 +18,7 @@ if (!$acceso->puedePermiso(2)) {
 // Array con errores del formulario
 $arrayErrores = [];
 
-// Array con datos para mantener lo escrito en el formulario // TO-DO
+// Array con datos para mantener lo escrito en el formulario
 $arrayDatosForm = [
     "nick" => "",
     "provincia" => "",
@@ -28,22 +28,7 @@ $arrayDatosForm = [
 //                                 === BASE DE DATOS ===
 // =======================================================================================
 
-mysqli_report(MYSQLI_REPORT_OFF); // Desactiva los informes automáticos de errores y warnings de mysqli
-
-// Credenciales de .env
-$user = getenv("MYSQL_USER");
-$password = getenv("MYSQL_PASSWORD");
-$server = getenv("MYSQL_SERVIDOR");
-$baseDatos = getenv("MYSQL_DATABASE");
-
-$bd = @mysqli_connect($server, $user, $password, $baseDatos); // Conectar (@ para los warnings)
-
-if (!$bd || $bd->connect_errno) {
-    paginaError("No se ha podido conectar a la base de datos", []);
-    exit;
-}
-
-$bd->set_charset("utf8"); // Poner UTF-8
+$bd = conectarBD();
 
 // Generar la consulta para la tabla
 $sentSelect = "*";
@@ -240,7 +225,7 @@ function cuerpo(array $filas, Acceso $acceso, array $columnasOrden, string $orde
 function tablaUsuarios(array $filas)
 {
     ?>
-    <table border="1">
+    <table class="tabla">
         <thead>
             <tr>
                 <th>Nick</th>
@@ -268,8 +253,10 @@ function tablaUsuarios(array $filas)
                 echo "<td>" . htmlspecialchars($usuario["provincia"]) . "</td>";
                 echo "<td>" . htmlspecialchars($usuario["cp"]) . "</td>";
                 echo "<td>" . htmlspecialchars($usuario["fecha_nacimiento"] ?? "") . "</td>";
-                echo "<td>" . htmlspecialchars($usuario["borrado"]) . "</td>";
-                echo "<td>" . htmlspecialchars($usuario["foto"]) . "</td>";
+                echo "<td>" . ($usuario["borrado"] == 1 ? "Sí" : "No") . "</td>";
+                // Si no tiene foto se muestra la de por defecto
+                $foto = $usuario["foto"] !== "" ? $usuario["foto"] : "default_pfp.jpg";
+                echo "<td><img src=\"/imagenes/fotos/" . htmlspecialchars($foto) . "\" alt=\"Foto\" width=\"60\"></td>";
                 echo "<td>{$usuario["enlace"]}</td>";
                 echo "</tr>" . PHP_EOL;
             }
