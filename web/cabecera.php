@@ -66,7 +66,19 @@ const COLORESFONDO = [
 // Abrir la sesión
 session_start();
 
-// Para implementarlo se aconseja crear en el fichero cabecera.php una instancia de ACLArray y
-// otra de Acceso
-$acl = new ACLArray();
+// ACLBD Y Acceso
+$acl = new ACLBD($servidor, $usuario, $password, $baseDatos);
 $acceso = new Acceso();
+
+// Roles y usuarios de la ACLBD
+
+// Roles
+$acl->anadirRole("normales", []);
+$acl->anadirRole("profesores", [1 => true, 2 => true]);
+$acl->anadirRole("administradores", [1 => true, 2 => true, 3 => true]);
+
+// Usuarios
+$acl->anadirUsuario("Alumno", "alumno", "alumno", $acl->getCodRole("normales"));
+$acl->anadirUsuario("Profesor", "profesor", "profesor", $acl->getCodRole("profesores"));
+$acl->anadirUsuario("David Valverde", "david", "david", $acl->getCodRole("administradores"));
+$acl->anadirUsuario("Vicente Tejero", "vicente", "vicente", $acl->getCodRole("profesores"));

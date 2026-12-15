@@ -1,5 +1,11 @@
 <?php
 
+// Credenciales de .env
+$servidor  = getenv("MYSQL_SERVIDOR");
+$usuario   = getenv("MYSQL_USER");
+$password  = getenv("MYSQL_PASSWORD");
+$baseDatos = getenv("MYSQL_DATABASE");
+
 /**
  * Abre la conexión con la base de datos usando las credenciales del .env
  * Si falla, muestra la página de error y termina.

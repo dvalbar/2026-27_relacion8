@@ -21,6 +21,7 @@ if (!isset($_GET["cod_usuario"]) || filter_var($_GET["cod_usuario"], FILTER_VALI
     exit;
 }
 
+// Recoger cod_usuario por GET
 $codUsuario = (int)$_GET["cod_usuario"];
 
 //                                 === BASE DE DATOS ===
@@ -45,11 +46,16 @@ if (mysqli_num_rows($consulta) === 0) {
 $usuario = mysqli_fetch_assoc($consulta);
 
 $nickUsuario = $usuario["nick"]; // El nick no se puede modificar
-$fotoActual = $usuario["foto"];  // Foto que tiene ahora (vacía si no tiene)
+$fotoActual = $usuario["foto"]; // Foto que tiene ahora (vacía si no tiene)
+
+// Enlace con ACLBD a través del nick
+$codAclUsuario = $acl->getCodUsuario($nickUsuario);
+$rolActual = ($codAclUsuario !== false) ? $acl->getUsuarioRole($codAclUsuario) : "";
+$rolesDisponibles = $acl->dameRoles();
 
 // =======================================================================================
 
-// Array con errores del formulario
+// Array con errores del formulario principal
 $arrayErrores = [];
 
 // Array con datos para mantener lo escrito en el formulario (al principio, los de la BD)
@@ -62,6 +68,7 @@ $arrayDatosForm = [
     "cp" => $usuario["cp"],
     // La fecha se muestra como dd/mm/aaaa (vacía si es NULL)
     "fecha_nac" => $usuario["fecha_nacimiento"] !== null ? date("d/m/Y", strtotime($usuario["fecha_nacimiento"])) : "",
+    "rol" => $rolActual !== false ? $rolActual : "",
 ];
 
 // Fecha en formato de la BD (aaaa-mm-dd), vacía si no se indica
@@ -71,7 +78,35 @@ $fechaBD = "";
 $nombreFoto = "";
 $hayFoto = false;
 
-// Controlador
+// Estado del formulario específico de cambio de contraseña
+$erroresPass = [];
+$mensajePass = "";
+
+// Controlador - Cambio de contraseña en ACLBD
+if (isset($_POST["cambiar_pass"])) {
+    $passNueva = $_POST["nueva_pass"] ?? "";
+    $passConf = $_POST["conf_pass"] ?? "";
+
+    if ($passNueva === "") {
+        $erroresPass[] = "La nueva contraseña no puede estar vacía";
+    } else if (mb_strlen($passNueva) < 4) {
+        $erroresPass[] = "La contraseña debe tener al menos 4 caracteres";
+    }
+
+    if ($passNueva !== $passConf) {
+        $erroresPass[] = "Las contraseñas no coinciden";
+    }
+
+    if (empty($erroresPass)) {
+        if ($codAclUsuario === false || !$acl->setContrasenia($codAclUsuario, $passNueva)) {
+            paginaError("No se ha podido actualizar la contraseña en la ACL", []);
+            exit;
+        }
+        $mensajePass = "Contraseña actualizada correctamente.";
+    }
+}
+
+// Controlador - Modificar datos del usuario
 if (isset($_POST["modificar"])) {
 
     // Nombre
@@ -83,6 +118,14 @@ if (isset($_POST["modificar"])) {
             $arrayErrores["nombre"][] = "El nombre no puede tener más de 50 caracteres";
         }
         $arrayDatosForm["nombre"] = $nombre;
+    }
+
+    // Rol
+    $rolPost = $_POST["rol"] ?? "";
+    if ($rolPost === "" || filter_var($rolPost, FILTER_VALIDATE_INT) === false || !$acl->existeRole((int)$rolPost)) {
+        $arrayErrores["rol"][] = "Debes seleccionar un rol válido";
+    } else {
+        $arrayDatosForm["rol"] = (int)$rolPost;
     }
 
     // Nif
@@ -192,9 +235,9 @@ if (isset($_POST["modificar"])) {
     }
 }
 
-// ===================
+// =================
 // MODIFICAR USUARIO
-// ===================
+// =================
 
 // Si no hay errores en el formulario, $correcto será true
 $correcto = isset($_POST["modificar"]) && empty($arrayErrores);
@@ -206,6 +249,7 @@ if ($correcto) {
     // Si se ha subido foto nueva se guarda su nombre, si no se deja la que tenía
     $fotoGuardar = $hayFoto ? $nombreFoto : $fotoActual;
 
+    // Sentencia UPDATE
     $sentencia = "UPDATE usuarios SET " .
         "nombre = '" . $bd->escape_string($arrayDatosForm["nombre"]) . "', " .
         "nif = '" . $bd->escape_string($arrayDatosForm["nif"]) . "', " .
@@ -222,6 +266,12 @@ if ($correcto) {
         exit;
     }
 
+    // Sincronizo nombre y rol en ACLBD
+    if ($codAclUsuario !== false) {
+        $acl->setNombre($codAclUsuario, $arrayDatosForm["nombre"]);
+        $acl->setUsuarioRole($codAclUsuario, (int)$arrayDatosForm["rol"]);
+    }
+
     // Guardo la foto nueva ahora que el update ha ido bien
     if ($hayFoto) {
         $carpeta = RUTABASE . "/imagenes/fotos";
@@ -230,14 +280,10 @@ if ($correcto) {
             mkdir($carpeta);
         }
 
+        // Guardar en la ruta de las fotos
         if (!move_uploaded_file($_FILES["foto"]["tmp_name"], "$carpeta/$nombreFoto")) {
             paginaError("No se ha podido guardar la foto", []);
             exit;
-        }
-
-        // Borro la foto anterior para no dejar ficheros sin usar
-        if ($fotoActual !== "" && file_exists("$carpeta/$fotoActual")) {
-            unlink("$carpeta/$fotoActual");
         }
     }
 
@@ -269,7 +315,7 @@ inicioCabecera("MODIFICAR USUARIO");
 cabecera();
 finCabecera();
 inicioCuerpo("MODIFICAR USUARIO", $barraUbi);
-cuerpo($arrayDatosForm, $arrayErrores, $nickUsuario, $fotoMostrar, $codUsuario); // Llamo a la vista
+cuerpo($arrayDatosForm, $arrayErrores, $nickUsuario, $fotoMostrar, $codUsuario, $rolesDisponibles, $erroresPass, $mensajePass); // Llamo a la vista
 finCuerpo();
 // **********************************************************
 
@@ -278,44 +324,67 @@ finCuerpo();
 function cabecera() {}
 
 // Vista
-function cuerpo(array $datos, array $errores, string $nick, string $foto, int $codUsuario)
+function cuerpo(array $datos, array $errores, string $nick, string $foto, int $codUsuario, array $roles, array $erroresPass, string $mensajePass)
 {
 ?>
     <br>
     <h3>Modificar Usuario.</h3>
 
+    <!-- Formulario para modificar un usuario -->
     <form action="" method="POST" enctype="multipart/form-data">
-        <label for="nick">Nick (no se puede modificar):</label><br>
+
+        <!-- Nick -->
+        <label for="nick">Nick (No se puede modificar):</label><br>
         <input type="text" id="nick" value="<?php echo htmlspecialchars($nick); ?>" readonly><br>
 
+        <!-- Nombre -->
         <label for="nombre">Nombre:</label><br>
         <input type="text" id="nombre" name="nombre" value="<?php echo htmlspecialchars($datos["nombre"]); ?>">
         <?php mostrarErrores($errores, "nombre"); ?><br>
 
+        <!-- Roles -->
+        <label for="rol">Rol:</label><br>
+        <select id="rol" name="rol">
+            <option value="">Selecciona un rol</option>
+            <?php foreach ($roles as $codRol => $nombreRol) { ?>
+                <option value="<?php echo $codRol; ?>" <?php echo ((string)$datos["rol"] === (string)$codRol) ? "selected" : ""; ?>>
+                    <?php echo htmlspecialchars(mb_strtoupper($nombreRol)); ?>
+                </option>
+            <?php } ?>
+        </select>
+        <?php mostrarErrores($errores, "rol"); ?><br>
+
+        <!-- NIF -->
         <label for="nif">NIF:</label><br>
         <input type="text" id="nif" name="nif" value="<?php echo htmlspecialchars($datos["nif"]); ?>">
         <?php mostrarErrores($errores, "nif"); ?><br>
 
+        <!-- Dirección -->
         <label for="direccion">Dirección:</label><br>
         <input type="text" id="direccion" name="direccion" value="<?php echo htmlspecialchars($datos["direccion"]); ?>">
         <?php mostrarErrores($errores, "direccion"); ?><br>
 
+        <!-- Población -->
         <label for="poblacion">Población:</label><br>
         <input type="text" id="poblacion" name="poblacion" value="<?php echo htmlspecialchars($datos["poblacion"]); ?>">
         <?php mostrarErrores($errores, "poblacion"); ?><br>
 
+        <!-- Provincia -->
         <label for="provincia">Provincia:</label><br>
         <input type="text" id="provincia" name="provincia" value="<?php echo htmlspecialchars($datos["provincia"]); ?>">
         <?php mostrarErrores($errores, "provincia"); ?><br>
 
+        <!-- Código postal -->
         <label for="cp">Código postal:</label><br>
         <input type="text" id="cp" name="cp" value="<?php echo htmlspecialchars($datos["cp"]); ?>">
         <?php mostrarErrores($errores, "cp"); ?><br>
 
-        <label for="fecha_nac">Fecha de nacimiento (dd/mm/aaaa):</label><br>
+        <!-- Fecha Nacimiento -->
+        <label for="fecha_nac">Fecha de nacimiento:</label><br>
         <input type="text" id="fecha_nac" name="fecha_nac" value="<?php echo htmlspecialchars($datos["fecha_nac"]); ?>">
         <?php mostrarErrores($errores, "fecha_nac"); ?><br>
 
+        <!-- Foto -->
         <label>Foto actual:</label><br>
         <img src="/imagenes/fotos/<?php echo htmlspecialchars($foto); ?>" alt="Foto" width="120"><br>
 
@@ -330,6 +399,34 @@ function cuerpo(array $datos, array $errores, string $nick, string $foto, int $c
         &emsp;
         <a href="index.php">Volver a la tabla</a>
     </form>
+
+    <br>
+    <hr>
+
+    <h4>Cambiar contraseña</h4>
+
+    <!-- Formulario para cambiar la contraseña de un usuario creado -->
+    <form action="" method="POST">
+        <!-- Nueva contraseña -->
+        <label for="nueva_pass">Nueva contraseña:</label><br>
+        <input type="password" id="nueva_pass" name="nueva_pass"><br>
+
+        <!-- Confirmar nueva contraseña -->
+        <label for="conf_pass">Confirmar contraseña:</label><br>
+        <input type="password" id="conf_pass" name="conf_pass"><br>
+
+        <?php foreach ($erroresPass as $err) { ?>
+            <span class='error'><?php echo htmlspecialchars($err); ?></span><br>
+        <?php } ?>
+
+        <?php if ($mensajePass !== "") { ?>
+            <p><?php echo htmlspecialchars($mensajePass); ?></p>
+        <?php } ?>
+
+        <br>
+
+        <button type="submit" name="cambiar_pass">Cambiar contraseña</button>
+    </form>
 <?php
 }
 
@@ -339,10 +436,8 @@ function cuerpo(array $datos, array $errores, string $nick, string $foto, int $c
 
 /**
  * Función que muestra los errores de un campo del formulario
- *
  * @param array $errores Array con los errores del formulario
  * @param string $campo Nombre del campo del que se muestran los errores
- *
  * @return void No devuelve nada
  */
 function mostrarErrores(array $errores, string $campo): void

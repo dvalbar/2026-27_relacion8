@@ -21,6 +21,7 @@ if (!isset($_GET["cod_usuario"]) || filter_var($_GET["cod_usuario"], FILTER_VALI
     exit;
 }
 
+// Recoger cod_usuario por GET
 $codUsuario = (int)$_GET["cod_usuario"];
 
 //                                 === BASE DE DATOS ===
@@ -63,6 +64,12 @@ if (isset($_POST["confirmar"])) {
         exit;
     }
 
+    // Borrado lógico también en ACLBD enlazando por nick
+    $codAclUsuario = $acl->getCodUsuario($usuario["nick"]);
+    if ($codAclUsuario !== false) {
+        $acl->setBorrado($codAclUsuario, true);
+    }
+
     // Vuelvo a la tabla
     header("Location: index.php");
     exit;
@@ -77,7 +84,7 @@ $datos = [
     "poblacion" => $usuario["poblacion"],
     "provincia" => $usuario["provincia"],
     "cp" => $usuario["cp"],
-    // La fecha se muestra como dd/mm/aaaa (vacía si es NULL)
+    // La fecha se muestra como día/mes/año (vacía si es NULL)
     "fecha_nac" => $usuario["fecha_nacimiento"] !== null ? date("d/m/Y", strtotime($usuario["fecha_nacimiento"])) : "",
     // Si no tiene foto se muestra la de por defecto
     "foto" => $usuario["foto"] !== "" ? $usuario["foto"] : "default_pfp.jpg",

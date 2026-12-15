@@ -21,6 +21,7 @@ if (!isset($_GET["cod_usuario"]) || filter_var($_GET["cod_usuario"], FILTER_VALI
     exit;
 }
 
+// Recoger cod_usuario por GET
 $codUsuario = (int)$_GET["cod_usuario"];
 
 //                                 === BASE DE DATOS ===
@@ -98,33 +99,43 @@ function cuerpo(array $datos, Acceso $acceso, int $codUsuario)
     <br>
     <h3>Ver Usuario.</h3>
 
+    <!-- Nick -->
     <label for="nick">Nick:</label><br>
     <input type="text" id="nick" value="<?php echo htmlspecialchars($datos["nick"]); ?>" readonly><br>
 
+    <!-- Nombre -->
     <label for="nombre">Nombre:</label><br>
     <input type="text" id="nombre" value="<?php echo htmlspecialchars($datos["nombre"]); ?>" readonly><br>
 
+    <!-- NIF -->
     <label for="nif">NIF:</label><br>
     <input type="text" id="nif" value="<?php echo htmlspecialchars($datos["nif"]); ?>" readonly><br>
 
+    <!-- Dirección -->
     <label for="direccion">Dirección:</label><br>
     <input type="text" id="direccion" value="<?php echo htmlspecialchars($datos["direccion"]); ?>" readonly><br>
 
+    <!-- Población -->
     <label for="poblacion">Población:</label><br>
     <input type="text" id="poblacion" value="<?php echo htmlspecialchars($datos["poblacion"]); ?>" readonly><br>
 
+    <!-- Provincia -->
     <label for="provincia">Provincia:</label><br>
     <input type="text" id="provincia" value="<?php echo htmlspecialchars($datos["provincia"]); ?>" readonly><br>
 
+    <!-- Código postal -->
     <label for="cp">Código postal:</label><br>
     <input type="text" id="cp" value="<?php echo htmlspecialchars($datos["cp"]); ?>" readonly><br>
 
+    <!-- Fecha Nacimiento -->
     <label for="fecha_nac">Fecha de nacimiento:</label><br>
     <input type="text" id="fecha_nac" value="<?php echo htmlspecialchars($datos["fecha_nac"]); ?>" readonly><br>
 
+    <!-- Borrado -->
     <label for="borrado">Borrado:</label><br>
     <input type="text" id="borrado" value="<?php echo htmlspecialchars($datos["borrado"]); ?>" readonly><br>
 
+    <!-- Foto -->
     <label>Foto:</label><br>
     <img src="/imagenes/fotos/<?php echo htmlspecialchars($datos["foto"]); ?>" alt="Foto" width="120"><br>
 

@@ -15,6 +15,9 @@ if (!$acceso->puedePermiso(2) || !$acceso->puedePermiso(3)) {
     exit;
 }
 
+// Roles disponibles desde ACLBD
+$rolesDisponibles = $acl->dameRoles();
+
 // Array con errores del formulario
 $arrayErrores = [];
 
@@ -28,6 +31,9 @@ $arrayDatosForm = [
     "provincia" => "",
     "cp" => "",
     "fecha_nac" => "",
+    "password" => "",
+    "password2" => "",
+    "rol" => "",
 ];
 
 // Conexión a la BD (se abre solo si el formulario es correcto)
@@ -35,6 +41,9 @@ $bd = null;
 
 // Fecha en formato de la BD (aaaa-mm-dd), vacía si no se indica
 $fechaBD = "";
+
+// Contraseña a guardar en ACL
+$password = "";
 
 // Foto: nombre con el que se guarda y si se ha subido o no
 $nombreFoto = ""; // Si no se sube foto se queda vacío
@@ -52,6 +61,30 @@ if (isset($_POST["anadir"])) {
             $arrayErrores["nick"][] = "El nick no puede tener más de 50 caracteres";
         }
         $arrayDatosForm["nick"] = $nick;
+    }
+
+    // Contraseña
+    $password = $_POST["password"] ?? "";
+    if ($password === "") {
+        $arrayErrores["password"][] = "La contraseña no puede estar vacía";
+    } else if (mb_strlen($password) < 4) {
+        $arrayErrores["password"][] = "La contraseña debe tener al menos 4 caracteres";
+    }
+
+    // Confirmar contraseña
+    $password2 = $_POST["password2"] ?? "";
+    if ($password2 === "") {
+        $arrayErrores["password2"][] = "Debes confirmar la contraseña";
+    } else if ($password !== $password2) {
+        $arrayErrores["password2"][] = "Las contraseñas no coinciden";
+    }
+
+    // Rol
+    $rolPost = $_POST["rol"] ?? "";
+    if ($rolPost === "" || filter_var($rolPost, FILTER_VALIDATE_INT) === false || !$acl->existeRole((int)$rolPost)) {
+        $arrayErrores["rol"][] = "Debes seleccionar un rol válido";
+    } else {
+        $arrayDatosForm["rol"] = (int)$rolPost;
     }
 
     // Nombre
@@ -144,6 +177,7 @@ if (isset($_POST["anadir"])) {
     $nombreFoto = ""; // Si no se sube foto se queda vacío
     $hayFoto = false;
 
+    // Si se ha subido foto
     if (isset($_FILES["foto"]) && $_FILES["foto"]["error"] != UPLOAD_ERR_NO_FILE) {
         $hayFoto = true;
         $erroresFichero = false;
@@ -156,7 +190,7 @@ if (isset($_POST["anadir"])) {
 
         // Si no hay errores compruebo la extensión
         if (!$erroresFichero) {
-            $extension = strtolower(pathinfo($_FILES["foto"]["name"], PATHINFO_EXTENSION));
+            $extension = strtolower(pathinfo($_FILES["foto"]["name"], PATHINFO_EXTENSION)); // Extensión de la imagen (Ejemplo: png)
 
             if ($extension !== "jpg" && $extension !== "jpeg" && $extension !== "png" && $extension !== "gif") {
                 $arrayErrores["foto"][] = "Solo se permiten imágenes jpg, jpeg, png o gif";
@@ -175,9 +209,9 @@ if (isset($_POST["anadir"])) {
     }
 }
 
-// ===================
+// ===============
 // GUARDAR USUARIO
-// ===================
+// ===============
 
 // Si no hay errores en el formulario, $correcto será true
 $correcto = isset($_POST["anadir"]) && empty($arrayErrores);
@@ -185,7 +219,7 @@ $correcto = isset($_POST["anadir"]) && empty($arrayErrores);
 if ($correcto) {
     $bd = conectarBD();
 
-    // Compruebo que el nick no existe ya
+    // Compruebo que el nick no existe ya ni en usuarios ni en ACL
     $consulta = mysqli_query($bd, "SELECT cod_usuario FROM usuarios WHERE nick = '" . $bd->escape_string($arrayDatosForm["nick"]) . "'");
 
     if (!$consulta) {
@@ -193,7 +227,7 @@ if ($correcto) {
         exit;
     }
 
-    if (mysqli_num_rows($consulta) > 0) {
+    if (mysqli_num_rows($consulta) > 0 || $acl->existeUsuario($arrayDatosForm["nick"])) {
         $arrayErrores["nick"][] = "Ese nick ya existe";
         $correcto = false;
     }
@@ -219,7 +253,14 @@ if ($correcto) {
         exit;
     }
 
-    $codUsuario = $bd->insert_id; // Código que ha generado la BD (AUTOINCREMENT)
+    $codUsuario = $bd->insert_id; // Código que ha generado la BD (AUTO_INCREMENT)
+
+    // Inserto en ACLBD el nuevo usuario
+    if (!$acl->anadirUsuario($arrayDatosForm["nombre"], $arrayDatosForm["nick"], $password, (int)$arrayDatosForm["rol"])) {
+        mysqli_query($bd, "DELETE FROM usuarios WHERE cod_usuario = $codUsuario"); // Se borra de usuarios
+        paginaError("Error al insertar el usuario en la ACL", []);
+        exit;
+    }
 
     // Guardo la foto ahora que el insert ha ido bien
     if ($hayFoto) {
@@ -257,7 +298,7 @@ inicioCabecera("NUEVO USUARIO");
 cabecera();
 finCabecera();
 inicioCuerpo("NUEVO USUARIO", $barraUbi);
-cuerpo($arrayDatosForm, $arrayErrores); // Llamo a la vista
+cuerpo($arrayDatosForm, $arrayErrores, $rolesDisponibles); // Llamo a la vista
 finCuerpo();
 // **********************************************************
 
@@ -266,51 +307,87 @@ finCuerpo();
 function cabecera() {}
 
 // Vista
-function cuerpo(array $datos, array $errores)
+function cuerpo(array $datos, array $errores, array $roles)
 {
 ?>
     <br>
     <h3>Nuevo Usuario.</h3>
 
     <form action="" method="POST" enctype="multipart/form-data">
+
+        <!-- Nick -->
         <label for="nick">Nick:</label><br>
         <input type="text" id="nick" name="nick" value="<?php echo htmlspecialchars($datos["nick"]); ?>">
         <?php mostrarErrores($errores, "nick"); ?><br>
 
+        <!-- Contraseña -->
+        <label for="password">Contraseña:</label><br>
+        <input type="password" id="password" name="password">
+        <?php mostrarErrores($errores, "password"); ?><br>
+
+        <!-- Confirmar Contraseña -->
+        <label for="password2">Confirmar contraseña:</label><br>
+        <input type="password" id="password2" name="password2">
+        <?php mostrarErrores($errores, "password2"); ?><br>
+
+        <!-- Rol -->
+        <label for="rol">Rol:</label><br>
+        <select id="rol" name="rol">
+
+            <option value="">Selecciona un rol</option>
+
+            <?php foreach ($roles as $codRol => $nombreRol) { ?>
+                <option value="<?php echo $codRol; ?>" <?php echo ((string)$datos["rol"] === (string)$codRol) ? "selected" : ""; ?>>
+                    <?php echo htmlspecialchars(mb_strtoupper($nombreRol)); ?>
+                </option>
+            <?php } ?>
+
+        </select>
+        <?php mostrarErrores($errores, "rol"); ?><br>
+
+        <!-- Nombre -->
         <label for="nombre">Nombre:</label><br>
         <input type="text" id="nombre" name="nombre" value="<?php echo htmlspecialchars($datos["nombre"]); ?>">
         <?php mostrarErrores($errores, "nombre"); ?><br>
 
+        <!-- NIF -->
         <label for="nif">NIF:</label><br>
         <input type="text" id="nif" name="nif" value="<?php echo htmlspecialchars($datos["nif"]); ?>">
         <?php mostrarErrores($errores, "nif"); ?><br>
 
+        <!-- Dirección -->
         <label for="direccion">Dirección:</label><br>
         <input type="text" id="direccion" name="direccion" value="<?php echo htmlspecialchars($datos["direccion"]); ?>">
         <?php mostrarErrores($errores, "direccion"); ?><br>
 
+        <!-- Población -->
         <label for="poblacion">Población:</label><br>
         <input type="text" id="poblacion" name="poblacion" value="<?php echo htmlspecialchars($datos["poblacion"]); ?>">
         <?php mostrarErrores($errores, "poblacion"); ?><br>
 
+        <!-- Provincia -->
         <label for="provincia">Provincia:</label><br>
         <input type="text" id="provincia" name="provincia" value="<?php echo htmlspecialchars($datos["provincia"]); ?>">
         <?php mostrarErrores($errores, "provincia"); ?><br>
 
+        <!-- Código postal -->
         <label for="cp">Código postal:</label><br>
         <input type="text" id="cp" name="cp" value="<?php echo htmlspecialchars($datos["cp"]); ?>">
         <?php mostrarErrores($errores, "cp"); ?><br>
 
+        <!-- Fecha Nacimiento -->
         <label for="fecha_nac">Fecha de nacimiento:</label><br>
         <input type="text" id="fecha_nac" name="fecha_nac" value="<?php echo htmlspecialchars($datos["fecha_nac"]); ?>">
         <?php mostrarErrores($errores, "fecha_nac"); ?><br>
 
+        <!-- Foto -->
         <label for="foto">Foto (opcional):</label><br>
         <input type="file" id="foto" name="foto">
         <?php mostrarErrores($errores, "foto"); ?><br>
 
         <br>
 
+        <!-- Botón Añadir Usuario -->
         <button type="submit" name="anadir">Añadir Usuario</button>
         <a href="index.php">Cancelar</a>
     </form>

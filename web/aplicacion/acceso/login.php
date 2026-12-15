@@ -32,7 +32,7 @@ if ($acceso->hayUsuario()) {
 
 // Formulario
 if (isset($_POST["user"]) && isset($_POST["password"])) {
-    $user = mb_strtolower(mb_trim($_POST["user"]));
+    $user = mb_strtolower(trim($_POST["user"]));
     $password = $_POST["password"];
 
     $nickForm = $user; // Guardar en la variable para el formulario
@@ -40,23 +40,29 @@ if (isset($_POST["user"]) && isset($_POST["password"])) {
     // Si es válido
     if ($acl->esValido($user, $password)) {
         $cod = $acl->getCodUsuario($user);
-        $nombre = $acl->getNombre($cod);
-        $permisos = $acl->getPermisos($cod);
 
-        if ($acceso->registrarUsuario($user, $nombre, $permisos)) {
-            // Por defecto voy al inicio
-            $destino = "/index.php";
-
-            // Si había una página pendiente, voy a ella y la borro de la sesión
-            if (isset($_SESSION["destino"])) {
-                $destino = $_SESSION["destino"];
-                unset($_SESSION["destino"]); // Eliminar la sesión destino
-            }
-
-            header("Location: $destino"); // Redirecciono a la página pendiente o a /index.php
-            exit;
+        // Un usuario borrado lógicamente no puede entrar
+        if ($acl->getBorrado($cod)) {
+            $arrayErrores["Login"][] = "Credenciales incorrectas";
         } else {
-            $arrayErrores["Login"][] = "No se ha podido iniciar la sesión";
+            $nombre = $acl->getNombre($cod);
+            $permisos = $acl->getPermisos($cod);
+
+            if ($acceso->registrarUsuario($user, $nombre, $permisos)) {
+                // Por defecto voy al inicio
+                $destino = "/index.php";
+
+                // Si había una página pendiente, voy a ella y la borro de la sesión
+                if (isset($_SESSION["destino"])) {
+                    $destino = $_SESSION["destino"];
+                    unset($_SESSION["destino"]); // Eliminar la sesión destino
+                }
+
+                header("Location: $destino"); // Redirecciono a la página pendiente o a /index.php
+                exit;
+            } else {
+                $arrayErrores["Login"][] = "No se ha podido iniciar la sesión";
+            }
         }
     } else {
         // Si no es válido, da error

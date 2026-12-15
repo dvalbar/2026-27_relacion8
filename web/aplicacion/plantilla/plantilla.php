@@ -3,9 +3,9 @@
 function paginaError($mensaje, $barraUbi)
 {
     header("HTTP/1.0 404 $mensaje");
-    inicioCabecera("ERROR DE PERMISOS");
+    inicioCabecera("ERROR");
     finCabecera();
-    inicioCuerpo("ERROR DE PERMISOS");
+    inicioCuerpo("ERROR");
     echo "<br />\n";
     echo $mensaje;
     echo "<br />\n";

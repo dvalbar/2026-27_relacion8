@@ -256,7 +256,7 @@ function tablaUsuarios(array $filas)
                 echo "<td>" . ($usuario["borrado"] == 1 ? "Sí" : "No") . "</td>";
                 // Si no tiene foto se muestra la de por defecto
                 $foto = $usuario["foto"] !== "" ? $usuario["foto"] : "default_pfp.jpg";
-                echo "<td><img src=\"/imagenes/fotos/" . htmlspecialchars($foto) . "\" alt=\"Foto\" width=\"60\"></td>";
+                echo "<td><img src=\"/imagenes/fotos/" . htmlspecialchars($foto) . "\" alt=\"Foto\" width=\"70\"></td>";
                 echo "<td>{$usuario["enlace"]}</td>";
                 echo "</tr>" . PHP_EOL;
             }
