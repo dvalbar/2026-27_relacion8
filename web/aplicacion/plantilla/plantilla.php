@@ -3,9 +3,9 @@
 function paginaError($mensaje, $barraUbi)
 {
     header("HTTP/1.0 404 $mensaje");
-    inicioCabecera("ERROR DE PERMISOS");
+    inicioCabecera("ERROR");
     finCabecera();
-    inicioCuerpo("ERROR DE PERMISOS");
+    inicioCuerpo("ERROR");
     echo "<br />\n";
     echo $mensaje;
     echo "<br />\n";
@@ -91,6 +91,12 @@ function inicioCuerpo(string $cabecera, array $barraUbi = []) // $barraUbi es un
                     <!-- Solo si tiene el permiso 1 puede ir a personalizar -->
                     <?php if ($acceso->puedePermiso(1)) { ?>
                         <li><a href="/aplicacion/personalizar/personalizar.php">Personalizar Página</a></li>
+                    <?php } ?>
+
+                    <!-- Relación 9 -->
+                    <!-- Solo si se ha iniciado sesión con un usuario con permiso 2 -->
+                    <?php if ($acceso->puedePermiso(2)) { ?>
+                        <li><a href="/aplicacion/usuarios/index.php">Tabla Usuarios</a></li>
                     <?php } ?>
                 </ul>
             </div>

@@ -37,6 +37,9 @@ include(RUTABASE . "/aplicacion/plantilla/plantilla.php");
 
 include_once(RUTABASE . "/scripts/librerias/validacion.php");
 
+// Acceso a la Base de Datos
+include(dirname(__FILE__) . "/aplicacion/config/acceso_bd.php");
+
 // Para consultar los colores posibles se crearán dos constantes (COLORESTEXTO y
 // COLORESFONDO) en cabecera.php. Cada constante contendrá un array de los colores posibles para
 // el texto y el fondo. Con cada color guardaremos una cadena que representa su valor en CSS (nombre
@@ -63,7 +66,19 @@ const COLORESFONDO = [
 // Abrir la sesión
 session_start();
 
-// Para implementarlo se aconseja crear en el fichero cabecera.php una instancia de ACLArray y
-// otra de Acceso
-$acl = new ACLArray();
+// ACLBD Y Acceso
+$acl = new ACLBD($servidor, $usuario, $password, $baseDatos);
 $acceso = new Acceso();
+
+// Roles y usuarios de la ACLBD
+
+// Roles
+$acl->anadirRole("normales", []);
+$acl->anadirRole("profesores", [1 => true, 2 => true]);
+$acl->anadirRole("administradores", [1 => true, 2 => true, 3 => true]);
+
+// Usuarios
+$acl->anadirUsuario("Alumno", "alumno", "alumno", $acl->getCodRole("normales"));
+$acl->anadirUsuario("Profesor", "profesor", "profesor", $acl->getCodRole("profesores"));
+$acl->anadirUsuario("David Valverde", "david", "david", $acl->getCodRole("administradores"));
+$acl->anadirUsuario("Vicente Tejero", "vicente", "vicente", $acl->getCodRole("profesores"));

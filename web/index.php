@@ -46,5 +46,11 @@ function cuerpo(Acceso $acceso)
         <a href="/aplicacion/personalizar/personalizar.php">Ir a Personalizar Página</a><br>
     <?php } ?>
 
+    <!-- Relación 9 -->
+    <!-- Solo si se ha iniciado sesión con un usuario con permiso 2 -->
+    <?php if ($acceso->puedePermiso(2)) { ?>
+        <a href="/aplicacion/usuarios/index.php">Ir a Tabla Usuarios</a><br>
+    <?php } ?>
+
 <?php
 }
