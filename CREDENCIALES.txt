@@ -1,0 +1,25 @@
+Usuario: Alumno
+login: alumno
+password: alumno
+Permisos -> normales []
+
+==================================================================================
+
+Usuario: Profesor
+login: profesor
+password: profesor
+Permisos -> profesores [ 1=> true, 2 => true ]
+
+==================================================================================
+
+Usuario: David Valverde
+login: david
+password: david
+Permisos -> administradores [ 1=> true, 2 => true, 3 => true ]
+
+==================================================================================
+
+Usuario: Vicente Tejero
+login: Vicente
+password: Vicente
+Permisos -> profesores [ 1=> true, 2 => true ]
